@@ -1,57 +1,51 @@
-import { useEffect, useState } from 'react';
-import { Plus, Pencil, Trash2 } from 'lucide-react';
-import { api } from '../api';
-import { Organization, User, UserRole, ROLE_LABELS } from '../types';
-import PageHeader, { Btn, Modal, FormField, TextInput, SelectInput, Badge, EmptyState } from '../components/UI';
-
-const emptyUserForm = { name: '', email: '', password: '', role: 'sales_executive' as UserRole };
-
+import { useEffect, useState } from "react";
+import { Plus, Pencil, Trash2 } from "lucide-react";
+import { api } from "../api";
+import { ROLE_LABELS } from "../types";
+import PageHeader, { Btn, Modal, FormField, TextInput, SelectInput, Badge, EmptyState } from "../components/UI";
+const emptyUserForm = { name: "", email: "", password: "", role: "sales_executive" };
 export default function AdminPage() {
-  const [org, setOrg] = useState<Organization | null>(null);
-  const [users, setUsers] = useState<User[]>([]);
-  const [orgForm, setOrgForm] = useState({ name: '', industry: '', address: '', phone: '', email: '' });
+  const [org, setOrg] = useState(null);
+  const [users, setUsers] = useState([]);
+  const [orgForm, setOrgForm] = useState({ name: "", industry: "", address: "", phone: "", email: "" });
   const [userModal, setUserModal] = useState(false);
-  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [editingUser, setEditingUser] = useState(null);
   const [userForm, setUserForm] = useState(emptyUserForm);
   const [saved, setSaved] = useState(false);
-
   const load = () => {
     api.getOrganization().then((o) => {
       setOrg(o);
-      setOrgForm({ name: o.name, industry: o.industry || '', address: o.address || '', phone: o.phone || '', email: o.email || '' });
+      setOrgForm({ name: o.name, industry: o.industry || "", address: o.address || "", phone: o.phone || "", email: o.email || "" });
     });
     api.getUsers().then(setUsers);
   };
-
-  useEffect(() => { load(); }, []);
-
-  const handleSaveOrg = async (e: React.FormEvent) => {
+  useEffect(() => {
+    load();
+  }, []);
+  const handleSaveOrg = async (e) => {
     e.preventDefault();
     await api.updateOrganization(orgForm);
     setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    setTimeout(() => setSaved(false), 2e3);
     load();
   };
-
   const openCreateUser = () => {
     setEditingUser(null);
     setUserForm(emptyUserForm);
     setUserModal(true);
   };
-
-  const openEditUser = (user: User) => {
+  const openEditUser = (user) => {
     setEditingUser(user);
-    setUserForm({ name: user.name, email: user.email, password: '', role: user.role });
+    setUserForm({ name: user.name, email: user.email, password: "", role: user.role });
     setUserModal(true);
   };
-
-  const handleSaveUser = async (e: React.FormEvent) => {
+  const handleSaveUser = async (e) => {
     e.preventDefault();
     if (editingUser) {
-      const payload: Partial<{ name: string; email: string; role: string; password: string }> = {
+      const payload = {
         name: userForm.name,
         email: userForm.email,
-        role: userForm.role,
+        role: userForm.role
       };
       if (userForm.password) payload.password = userForm.password;
       await api.updateUser(editingUser.id, payload);
@@ -61,17 +55,13 @@ export default function AdminPage() {
     setUserModal(false);
     load();
   };
-
-  const handleDeleteUser = async (id: number) => {
-    if (!confirm('Delete this user?')) return;
+  const handleDeleteUser = async (id) => {
+    if (!confirm("Delete this user?")) return;
     await api.deleteUser(id);
     load();
   };
-
   if (!org) return <div className="text-slate-400">Loading...</div>;
-
-  return (
-    <PageHeader title="Administration" subtitle="Manage organization and team members">
+  return <PageHeader title="Administration" subtitle="Manage organization and team members">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
           <h3 className="font-semibold mb-4">Organization Settings</h3>
@@ -95,12 +85,8 @@ export default function AdminPage() {
             <h3 className="font-semibold">Team Members</h3>
             <Btn onClick={openCreateUser}><Plus size={16} className="inline mr-1" />Add User</Btn>
           </div>
-          {users.length === 0 ? (
-            <EmptyState message="No team members" />
-          ) : (
-            <div className="space-y-2">
-              {users.map((u) => (
-                <div key={u.id} className="flex items-center justify-between border border-slate-100 rounded-lg p-3">
+          {users.length === 0 ? <EmptyState message="No team members" /> : <div className="space-y-2">
+              {users.map((u) => <div key={u.id} className="flex items-center justify-between border border-slate-100 rounded-lg p-3">
                   <div>
                     <p className="font-medium text-sm">{u.name}</p>
                     <p className="text-xs text-slate-500">{u.email}</p>
@@ -110,37 +96,34 @@ export default function AdminPage() {
                     <button onClick={() => openEditUser(u)} className="p-1 text-slate-400 hover:text-brand-600"><Pencil size={16} /></button>
                     <button onClick={() => handleDeleteUser(u.id)} className="p-1 text-slate-400 hover:text-red-600"><Trash2 size={16} /></button>
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
+                </div>)}
+            </div>}
         </div>
       </div>
 
-      <Modal open={userModal} onClose={() => setUserModal(false)} title={editingUser ? 'Edit User' : 'Add User'}>
+      <Modal open={userModal} onClose={() => setUserModal(false)} title={editingUser ? "Edit User" : "Add User"}>
         <form onSubmit={handleSaveUser}>
           <FormField label="Name *"><TextInput value={userForm.name} onChange={(v) => setUserForm({ ...userForm, name: v })} required /></FormField>
           <FormField label="Email *"><TextInput value={userForm.email} onChange={(v) => setUserForm({ ...userForm, email: v })} type="email" required /></FormField>
-          <FormField label={editingUser ? 'Password (leave blank to keep)' : 'Password *'}>
+          <FormField label={editingUser ? "Password (leave blank to keep)" : "Password *"}>
             <TextInput value={userForm.password} onChange={(v) => setUserForm({ ...userForm, password: v })} type="password" required={!editingUser} />
           </FormField>
           <FormField label="Role">
             <SelectInput
-              value={userForm.role}
-              onChange={(v) => setUserForm({ ...userForm, role: v as UserRole })}
-              options={[
-                { value: 'admin', label: 'Admin' },
-                { value: 'sales_manager', label: 'Sales Manager' },
-                { value: 'sales_executive', label: 'Sales Executive' },
-              ]}
-            />
+    value={userForm.role}
+    onChange={(v) => setUserForm({ ...userForm, role: v })}
+    options={[
+      { value: "admin", label: "Admin" },
+      { value: "sales_manager", label: "Sales Manager" },
+      { value: "sales_executive", label: "Sales Executive" }
+    ]}
+  />
           </FormField>
           <div className="flex gap-2 mt-4">
-            <Btn type="submit">{editingUser ? 'Update' : 'Create'}</Btn>
+            <Btn type="submit">{editingUser ? "Update" : "Create"}</Btn>
             <Btn variant="secondary" onClick={() => setUserModal(false)}>Cancel</Btn>
           </div>
         </form>
       </Modal>
-    </PageHeader>
-  );
+    </PageHeader>;
 }

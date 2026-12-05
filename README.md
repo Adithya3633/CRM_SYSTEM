@@ -1,12 +1,14 @@
 # CRM System
 
-A full-stack customer relationship management platform for sales teams. CRM System combines a Django REST API with a React and TypeScript interface for managing leads, customers, sales activity, and team performance.
+A full-stack customer relationship management platform for sales teams. CRM System combines a Django REST API with a React JavaScript/JSX interface for managing leads, customers, sales activity, and team performance.
 
 ## Highlights
 
 - JWT-based authentication with public organization registration
 - Role-based access for admins, sales managers, and sales executives
-- Lead pipeline with search, filters, assignment, stage transitions, and CRUD operations
+- Lead pipeline with server-side search, filters, 10/20/50-item pagination, assignment, stage transitions, and CRUD operations
+- Lead activity timeline for creation, stage changes, assignments, and follow-ups, with actor and timestamp
+- Organization-scoped backend checks for duplicate lead emails and phone numbers
 - Customer records with contacts, purchase history, and meeting notes
 - Dashboard KPIs, revenue reporting, monthly sales, and team performance
 - Organization and team-member administration
@@ -17,7 +19,7 @@ A full-stack customer relationship management platform for sales teams. CRM Syst
 
 | Layer | Technology |
 | --- | --- |
-| Frontend | React 18, TypeScript, Vite, Tailwind CSS, Recharts, React Router |
+| Frontend | React 18, JavaScript/JSX, Vite, Tailwind CSS, Recharts, React Router |
 | Backend | Django 5, Django REST Framework |
 | Authentication | Simple JWT |
 | Database | SQLite for local development |
@@ -43,12 +45,12 @@ A full-stack customer relationship management platform for sales teams. CRM Syst
 │       └── management/commands/seed_demo.py
 ├── frontend/
 │   ├── src/
-│   │   ├── api.ts
+│   │   ├── api.js
 │   │   ├── components/
 │   │   ├── context/
 │   │   └── pages/
 │   ├── package.json
-│   └── vite.config.ts
+│   └── vite.config.js
 ├── .gitignore
 └── README.md
 ```
@@ -147,9 +149,10 @@ Authorization: Bearer <access-token>
 | GET, POST | `/api/auth/users` | List or create organization users |
 | PUT, DELETE | `/api/auth/users/:id` | Update or remove a user |
 | GET, PUT | `/api/organization` | Read or update organization settings |
-| GET, POST | `/api/leads` | List or create leads |
+| GET, POST | `/api/leads` | Search/filter and paginate leads (10, 20, or 50 per page), or create a lead |
 | GET, PUT, DELETE | `/api/leads/:id` | Read, update, or delete a lead |
 | PATCH | `/api/leads/:id/stage` | Move a lead through the pipeline |
+| POST | `/api/leads/:id/activities` | Log a lead follow-up |
 | GET, POST | `/api/customers` | List or create customers |
 | GET, PUT, DELETE | `/api/customers/:id` | Read, update, or delete a customer |
 | POST | `/api/customers/:id/contacts` | Add a customer contact |
@@ -244,7 +247,9 @@ The backend is Django REST Framework. The active application code is split betwe
 - Sign in with JWT authentication and persistent browser sessions.
 - Role-based access for administrators, sales managers, and sales executives.
 - Lead pipeline with six stages: New, Contacted, Qualified, Proposal Sent, Won, and Lost.
-- Lead search, stage filtering, assignee filtering, create, edit, stage changes, and delete.
+- Server-side lead search, stage and assignee filters, 10/20/50-item pagination, create, edit, stage changes, and delete.
+- Lead activity timeline with actor attribution and follow-up logging.
+- Organization-scoped duplicate lead detection for email and normalized phone numbers.
 - Customer search, status filtering, create, edit, delete, and detail pages.
 - Customer contacts, purchases, and meeting notes.
 - Dashboard KPIs, revenue charts, monthly sales, recent leads, and team performance.
@@ -262,7 +267,7 @@ The public registration form creates an isolated organization and assigns the re
 
 ## Tech Stack
 
-- Frontend: React 18, TypeScript, Vite, Tailwind CSS, Recharts, React Router, lucide-react
+- Frontend: React 18, JavaScript/JSX, Vite, Tailwind CSS, Recharts, React Router, lucide-react
 - Backend: Django 5, Django REST Framework, Simple JWT, django-cors-headers
 - Database: local SQLite file at `backend_django/crm_django.sqlite3`
 
@@ -347,9 +352,10 @@ All endpoints except health, login, and registration require `Authorization: Bea
 | GET/POST | `/api/auth/users` | List or create users; admin only |
 | PUT/DELETE | `/api/auth/users/:id` | Update or delete a user; admin only |
 | GET/PUT | `/api/organization` | Read or update organization; admin only |
-| GET/POST | `/api/leads` | List or create leads |
+| GET/POST | `/api/leads` | Search/filter and paginate leads (10, 20, or 50 per page), or create a lead |
 | GET/PUT/DELETE | `/api/leads/:id` | Read, update, or delete a lead |
 | PATCH | `/api/leads/:id/stage` | Move a lead between pipeline stages |
+| POST | `/api/leads/:id/activities` | Log a lead follow-up |
 | GET/POST | `/api/customers` | List or create customers |
 | GET/PUT/DELETE | `/api/customers/:id` | Read, update, or delete a customer |
 | POST | `/api/customers/:id/contacts` | Add a customer contact |
@@ -360,7 +366,7 @@ All endpoints except health, login, and registration require `Authorization: Bea
 ## Useful Development Commands
 
 ```powershell
-# Frontend type-check and production build
+# Frontend production build
 cd frontend
 npm run build
 
@@ -411,7 +417,7 @@ Verified locally on September 21, 2026:
 3. Restrict `assigned_to` to users in the current organization and enforce allowed roles server-side.
 4. Add automated backend tests for authentication, role permissions, CRUD, and organization isolation.
 5. Add frontend error boundaries and visible error states for failed data loads and saves.
-6. Add pagination and indexes for larger lead and customer datasets.
+6. Add customer pagination and full-text search for larger datasets.
 7. Split the frontend bundle with route-level lazy loading and configure Vite `manualChunks`.
 8. Add rate limiting, security headers, structured logging, and production CORS allowlists.
 9. Replace demo passwords and seed data before deploying.
@@ -428,8 +434,8 @@ backend_django/
     crm_api/serializers.py    JSON serializers
     crm_api/management/       Demo seed command
 frontend/
-    src/api.ts                Typed API client
-    src/context/AuthContext.tsx  Auth state and token lifecycle
+    src/api.js                API client
+    src/context/AuthContext.jsx  Auth state and token lifecycle
     src/pages/                Application screens
     src/components/           Layout and shared form/UI components
 ```

@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Contact, Customer, Lead, MeetingNote, Organization, Purchase, User
+from .models import Contact, Customer, Lead, LeadActivity, MeetingNote, Organization, Purchase, User
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -24,6 +24,23 @@ class LeadSerializer(serializers.ModelSerializer):
     class Meta:
         model = Lead
         fields = ['id', 'name', 'email', 'phone', 'company', 'stage', 'value', 'source', 'notes', 'organization_id', 'assigned_to', 'assigned_name', 'created_at', 'updated_at']
+
+
+class LeadActivitySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = LeadActivity
+        fields = ['id', 'action', 'details', 'actor_name', 'created_at']
+
+
+class LeadDetailSerializer(LeadSerializer):
+    activities = LeadActivitySerializer(many=True, read_only=True)
+
+    class Meta(LeadSerializer.Meta):
+        fields = LeadSerializer.Meta.fields + ['activities']
+
+
+class LeadFollowUpSerializer(serializers.Serializer):
+    details = serializers.CharField(max_length=5000, trim_whitespace=True)
 
 
 class ContactSerializer(serializers.ModelSerializer):

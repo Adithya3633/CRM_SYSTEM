@@ -1,5 +1,5 @@
 from django.urls import path
-from .views import CustomerDetailView, CustomerRelatedView, CustomersView, DashboardView, HealthView, LeadDetailView, LeadStageView, LeadsView, LoginView, MeView, OrganizationView, RegisterView, UserDetailView, UsersView
+from .views import CustomerDetailView, CustomerRelatedView, CustomersView, DashboardView, HealthView, LeadActivityView, LeadDetailView, LeadStageView, LeadsView, LoginView, MeView, OrganizationView, RegisterView, UserDetailView, UsersView
 
 urlpatterns = [
     path('health', HealthView.as_view()),
@@ -12,6 +12,7 @@ urlpatterns = [
     path('leads', LeadsView.as_view()),
     path('leads/<int:pk>', LeadDetailView.as_view()),
     path('leads/<int:pk>/stage', LeadStageView.as_view()),
+    path('leads/<int:pk>/activities', LeadActivityView.as_view()),
     path('customers', CustomersView.as_view()),
     path('customers/<int:pk>', CustomerDetailView.as_view()),
     path('customers/<int:pk>/<str:related>', CustomerRelatedView.as_view()),

@@ -4,7 +4,7 @@ from django.core.management import call_command
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from .models import Contact, Customer, Lead, MeetingNote, Organization, Purchase, User
+from .models import Contact, Customer, Lead, LeadActivity, MeetingNote, Organization, Purchase, User
 
 
 class LoginViewTests(TestCase):
@@ -70,6 +70,157 @@ class LoginViewTests(TestCase):
         )
 
         self.assertNotIn('Access-Control-Allow-Origin', response)
+
+
+class LeadFeatureTests(TestCase):
+    def setUp(self):
+        self.organization = Organization.objects.create(name='Lead test organization')
+        self.admin = User.objects.create_user(
+            'lead-admin@example.com',
+            'password123',
+            name='Lead Admin',
+            role=User.Role.ADMIN,
+            organization=self.organization,
+        )
+        self.sales_user = User.objects.create_user(
+            'lead-sales@example.com',
+            'password123',
+            name='Sales User',
+            role=User.Role.SALES_EXECUTIVE,
+            organization=self.organization,
+        )
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.admin)
+
+    def test_leads_are_paginated_and_filtered_on_the_server(self):
+        for index in range(25):
+            Lead.objects.create(
+                name=f'Qualified Lead {index}',
+                stage=Lead.Stage.QUALIFIED,
+                organization=self.organization,
+                assigned_to=self.admin,
+            )
+
+        response = self.client.get('/api/leads?page=2&page_size=20&stage=qualified&search=Qualified')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['count'], 25)
+        self.assertEqual(response.data['page'], 2)
+        self.assertEqual(response.data['page_size'], 20)
+        self.assertEqual(response.data['total_pages'], 2)
+        self.assertEqual(len(response.data['results']), 5)
+
+    def test_lead_pagination_rejects_unsupported_page_sizes(self):
+        response = self.client.get('/api/leads?page_size=25')
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('page_size', response.data)
+
+    def test_duplicate_email_and_normalized_phone_are_rejected_within_organization(self):
+        Lead.objects.create(
+            name='Existing lead',
+            email='jane@example.com',
+            phone='+1 (555) 010-1234',
+            organization=self.organization,
+            assigned_to=self.admin,
+        )
+
+        response = self.client.post('/api/leads', {
+            'name': 'Duplicate lead',
+            'email': 'JANE@example.com',
+            'phone': '1-555-010-1234',
+        }, format='json')
+
+        self.assertEqual(response.status_code, 409)
+        self.assertIn('email', response.data)
+        self.assertIn('phone', response.data)
+
+    def test_updating_a_lead_with_its_existing_contact_details_is_allowed(self):
+        lead = Lead.objects.create(
+            name='Existing lead',
+            email='jane@example.com',
+            phone='+1 (555) 010-1234',
+            organization=self.organization,
+            assigned_to=self.admin,
+        )
+
+        response = self.client.put(
+            f'/api/leads/{lead.id}',
+            {'email': 'JANE@example.com', 'phone': '1-555-010-1234'},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_duplicate_contact_details_are_allowed_in_another_organization(self):
+        Lead.objects.create(
+            name='Existing lead',
+            email='jane@example.com',
+            phone='+1 (555) 010-1234',
+            organization=self.organization,
+            assigned_to=self.admin,
+        )
+        other_organization = Organization.objects.create(name='Other organization')
+        other_admin = User.objects.create_user(
+            'other-admin@example.com',
+            'password123',
+            name='Other Admin',
+            role=User.Role.ADMIN,
+            organization=other_organization,
+        )
+        self.client.force_authenticate(user=other_admin)
+
+        response = self.client.post('/api/leads', {
+            'name': 'Different organization lead',
+            'email': 'jane@example.com',
+            'phone': '+1 (555) 010-1234',
+        }, format='json')
+
+        self.assertEqual(response.status_code, 201)
+
+    def test_lead_activity_records_creation_stage_assignment_and_follow_up(self):
+        response = self.client.post('/api/leads', {
+            'name': 'Activity lead',
+            'assigned_to': self.sales_user.id,
+        }, format='json')
+        lead_id = response.data['id']
+
+        self.client.patch(f'/api/leads/{lead_id}/stage', {'stage': Lead.Stage.CONTACTED}, format='json')
+        self.client.put(
+            f'/api/leads/{lead_id}',
+            {'assigned_to': self.admin.id},
+            format='json',
+        )
+        follow_up = self.client.post(
+            f'/api/leads/{lead_id}/activities',
+            {'details': 'Sent a follow-up email'},
+            format='json',
+        )
+        detail = self.client.get(f'/api/leads/{lead_id}')
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(follow_up.status_code, 201)
+        self.assertEqual(follow_up.data['action'], LeadActivity.Action.FOLLOW_UP)
+        self.assertEqual(follow_up.data['actor_name'], self.admin.name)
+        self.assertEqual(detail.status_code, 200)
+        actions = {activity['action'] for activity in detail.data['activities']}
+        self.assertEqual(
+            actions,
+            {
+                LeadActivity.Action.CREATED,
+                LeadActivity.Action.ASSIGNED,
+                LeadActivity.Action.STAGE_CHANGED,
+                LeadActivity.Action.FOLLOW_UP,
+            },
+        )
+        self.assertTrue(any(
+            activity['details'] == 'Sent a follow-up email'
+            for activity in detail.data['activities']
+        ))
+        self.assertEqual(
+            LeadActivity.objects.filter(lead_id=lead_id, action=LeadActivity.Action.ASSIGNED).count(),
+            2,
+        )
 
 
 class SeedDemoCommandTests(TestCase):
