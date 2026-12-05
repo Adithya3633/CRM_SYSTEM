@@ -1,13 +1,16 @@
 from datetime import date
 from django.core.management.base import BaseCommand
-from crm_api.models import Contact, Customer, Lead, MeetingNote, Organization, Purchase, User
+from crm_api.models import Contact, Customer, Lead, LeadActivity, MeetingNote, Organization, Purchase, User
 
+DEMO_FOLLOW_UP_DETAILS = 'Demo follow-up: Reviewed lead details and confirmed the next outreach step.'
 
 class Command(BaseCommand):
     help = 'Create the demo CRM organization, users, leads, and customers.'
 
     def handle(self, *args, **options):
-        if User.objects.filter(email='admin@crm.com').exists():
+        admin = User.objects.filter(email='admin@crm.com').select_related('organization').first()
+        if admin:
+            self.ensure_demo_follow_up(admin)
             self.stdout.write('Demo data already exists.')
             return
         organization = Organization.objects.create(name='Acme Corp', industry='Technology', address='123 Business Ave, San Francisco, CA', phone='+1-555-0100', email='contact@acmecorp.com')
@@ -24,6 +27,7 @@ class Command(BaseCommand):
         ]
         for name, email, stage, value, assigned_to in lead_data:
             Lead.objects.create(name=name, email=email, company=name, stage=stage, value=value, organization=organization, assigned_to=assigned_to)
+        self.ensure_demo_follow_up(admin)
         finance = Customer.objects.create(name='FinanceHub Ltd', email='team@financehub.com', phone='+1-555-1005', company='FinanceHub Ltd', address='500 Wall St, New York, NY', organization=organization, assigned_to=john)
         media = Customer.objects.create(name='MediaStream Co', email='biz@mediastream.com', phone='+1-555-1006', company='MediaStream Co', address='200 Hollywood Blvd, LA, CA', organization=organization, assigned_to=emily)
         Customer.objects.create(name='Pacific Traders', email='info@pacific.com', company='Pacific Traders', organization=organization, assigned_to=john)
@@ -37,3 +41,20 @@ class Command(BaseCommand):
         MeetingNote.objects.create(customer=finance, user=john, title='Q1 Review', content='Discussed expansion plans and additional licenses for Q2.', meeting_date=date(2026, 3, 15))
         MeetingNote.objects.create(customer=media, user=emily, title='Onboarding Call', content='Completed initial setup and team training schedule.', meeting_date=date(2026, 2, 25))
         self.stdout.write(self.style.SUCCESS('Demo data created.'))
+
+    @staticmethod
+    def ensure_demo_follow_up(admin):
+        lead = Lead.objects.filter(
+            organization=admin.organization,
+            email='contact@techstart.com',
+        ).first()
+        if lead:
+            LeadActivity.objects.get_or_create(
+                lead=lead,
+                action=LeadActivity.Action.FOLLOW_UP,
+                details=DEMO_FOLLOW_UP_DETAILS,
+                defaults={
+                    'actor': admin,
+                    'actor_name': admin.name,
+                },
+            )

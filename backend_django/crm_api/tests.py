@@ -233,12 +233,29 @@ class SeedDemoCommandTests(TestCase):
         self.assertEqual(Contact.objects.count(), 2)
         self.assertEqual(Purchase.objects.count(), 4)
         self.assertEqual(MeetingNote.objects.count(), 2)
+        demo_lead = Lead.objects.get(email='contact@techstart.com')
+        demo_follow_up = LeadActivity.objects.get(lead=demo_lead, action=LeadActivity.Action.FOLLOW_UP)
+        self.assertEqual(
+            demo_follow_up.details,
+            'Demo follow-up: Reviewed lead details and confirmed the next outreach step.',
+        )
+        self.assertEqual(demo_follow_up.actor.name, 'Admin User')
 
+        LeadActivity.objects.all().delete()
         call_command('seed_demo', stdout=StringIO())
 
         self.assertEqual(User.objects.count(), 4)
         self.assertEqual(Organization.objects.count(), 1)
         self.assertEqual(Lead.objects.count(), 10)
+        self.assertEqual(
+            LeadActivity.objects.filter(
+                lead=demo_lead,
+                action=LeadActivity.Action.FOLLOW_UP,
+            ).count(),
+            1,
+        )
+        call_command('seed_demo', stdout=StringIO())
+        self.assertEqual(LeadActivity.objects.count(), 1)
 
     def test_seeds_demo_data_without_mixing_existing_organization(self):
         organization = Organization.objects.create(name='Existing organization')
@@ -255,6 +272,7 @@ class SeedDemoCommandTests(TestCase):
         self.assertEqual(User.objects.count(), 5)
         self.assertEqual(Organization.objects.count(), 2)
         self.assertEqual(Lead.objects.count(), 10)
+        self.assertEqual(LeadActivity.objects.count(), 1)
         self.assertEqual(
             User.objects.get(email='owner@example.com').organization,
             organization,
